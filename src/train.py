@@ -76,6 +76,7 @@ def entrainer(data, model="logreg", C=1.0, n_estimators=200, max_depth=None):
             name="model",
             signature=signature,
             registered_model_name=NOM_MODELE,
+        skops_trusted_types=["sklearn.tree._tree.Tree"],
         )
         return run.info.run_id
 
