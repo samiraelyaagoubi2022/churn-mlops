@@ -7,3 +7,4 @@ data/staging/
 data/clean/
 mlruns/
 mlflow.db
+model/
