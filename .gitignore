@@ -5,3 +5,5 @@ mlflow.db
 airflow/
 data/staging/
 data/clean/
+mlruns/
+mlflow.db
