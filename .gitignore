@@ -8,3 +8,7 @@ data/clean/
 mlruns/
 mlflow.db
 model/
+airflow.cfg
+airflow.db*
+logs/
+data/processed/
