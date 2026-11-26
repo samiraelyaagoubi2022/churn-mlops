@@ -1,15 +1,19 @@
-"""TP5 : entraînement parallèle de 4 modèles, promotion et export du champion."""
+"""TP5 : entraînement parallèle de 4 modèles, porte qualité, promotion et export."""
 from __future__ import annotations
 
+import os
 from datetime import timedelta
 from pathlib import Path
 
 import pandas as pd
 import pendulum
 from airflow.sdk import dag, task
+from mlflow import MlflowClient
 
 from src.promote import exporter_champion, promouvoir_meilleur
-from src.train import DATA_PAR_DEFAUT, entrainer
+from src.train import DATA_PAR_DEFAUT, TRACKING_URI, entrainer
+
+SEUIL_AUC = float(os.environ.get("SEUIL_AUC", 0.75))
 
 CONFIGS = [
     {"model": "logreg", "C": 0.1},
@@ -21,7 +25,7 @@ CONFIGS = [
 
 @dag(
     dag_id="mlops_entrainement",
-    schedule=None,                      # déclenché à la main
+    schedule=None,
     start_date=pendulum.datetime(2026, 11, 1, tz="UTC"),
     catchup=False,
     default_args={"retries": 2, "retry_delay": timedelta(seconds=10)},
@@ -50,8 +54,24 @@ def mlops_entrainement():
         return run_id
 
     @task
+    def porte_qualite(run_ids: list[str]) -> list[str]:
+        """Fait échouer le DAG si la meilleure AUC est sous le seuil."""
+        client = MlflowClient(tracking_uri=TRACKING_URI, registry_uri=TRACKING_URI)
+        ids = list(run_ids)
+        aucs = {r: client.get_run(r).data.metrics["auc"] for r in ids}
+        for r, auc in aucs.items():
+            print(f"run {r[:8]} : AUC = {auc:.4f}")
+        meilleure = max(aucs.values())
+        if meilleure < SEUIL_AUC:
+            raise ValueError(
+                f"Porte qualité : meilleure AUC {meilleure:.4f} < seuil {SEUIL_AUC}"
+            )
+        print(f"Porte qualité OK : meilleure AUC {meilleure:.4f} >= {SEUIL_AUC}")
+        return ids
+
+    @task
     def promouvoir(run_ids: list[str]) -> int:
-        print(f"{len(list(run_ids))} entraînements terminés")
+        print(f"{len(list(run_ids))} entraînements validés")
         return int(promouvoir_meilleur())
 
     @task
@@ -61,7 +81,7 @@ def mlops_entrainement():
 
     chemin = verifier_donnees()
     runs = entrainer_modele.partial(chemin=chemin).expand(config=CONFIGS)
-    exporter(promouvoir(runs))
+    exporter(promouvoir(porte_qualite(runs)))
 
 
 mlops_entrainement()
