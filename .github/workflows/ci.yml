@@ -39,6 +39,6 @@ jobs:
       with:
         python-version: '3.12'
     - name: Install Airflow
-      run: pip install apache-airflow==3.0.0
+      run: pip install apache-airflow==2.9.0
     - name: Check DAGs import errors
       run: airflow dags list-import-errors
